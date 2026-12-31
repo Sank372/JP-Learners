@@ -1,0 +1,19 @@
+# How Render installs and runs the public website: https://render.com/docs/blueprint-spec
+# Render asks for the two Cloudflare values when you set it up. Never write them in here.
+services:
+  - type: web
+    name: japanese-explained
+    runtime: python
+    plan: free
+    region: singapore # can't be changed later
+    buildCommand: pip install -r requirements.txt && python scripts/build_kanji.py && python scripts/build_words.py
+    startCommand: python -m app.public
+    healthCheckPath: /
+    autoDeployTrigger: commit # each push to GitHub updates the website
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false

@@ -88,9 +88,25 @@ when it asks. The token stays hidden and isn't saved.
 ./start public
 ```
 
-It opens at http://127.0.0.1:8430/, for your computer only. On a host, the same program
-(`python -m app.public`) reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from the
-host's settings. It is written for Render, and hasn't been put online yet.
+It opens at http://127.0.0.1:8430/, for your computer only.
+
+### Put it online for free
+
+[Render](https://render.com) can run it from your copy of this project on GitHub.
+`render.yaml` holds the settings.
+
+1. Sign up at Render with your GitHub account. **Don't add a payment card**: without one,
+   Render pauses the site when a free limit is reached instead of charging you.
+2. Choose **New → Blueprint** and connect this project.
+3. Enter the Cloudflare Account ID and token when Render asks for them. They are kept in
+   Render's settings, not in the code.
+4. Choose **Deploy Blueprint**. The first start takes a few minutes. Render then shows the
+   site's address, which ends in `onrender.com`.
+
+On the free plan the site sleeps after 15 minutes without visitors, and takes about a
+minute to wake. Each push to GitHub updates the site. The daily count for each visitor is
+kept in memory only, so it starts again whenever the site sleeps or updates. Cloudflare's
+own daily limit always holds.
 
 ## For developers
 
