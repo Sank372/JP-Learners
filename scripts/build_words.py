@@ -1,6 +1,5 @@
 """Turn the JMdict download into data/words.db."""
 import gzip
-import io
 import json
 import re
 import sqlite3
@@ -11,13 +10,32 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 COMMON = {"ichi1", "news1", "spec1", "spec2", "gai1"}
 
 
-def entries():
+def elements():
+    """The dictionary's XML, one finished element at a time, so it never fills the memory."""
+    parser = ET.XMLPullParser(("start", "end"))
     with gzip.open(DATA / "source" / "JMdict_e.gz", "rt", encoding="utf-8") as f:
-        xml = f.read()
-    # Keep the short codes (&v1;) instead of the long descriptions they stand for.
-    head, body = xml.split("]>", 1)
-    head = re.sub(r'<!ENTITY (\S+) ".*?">', r'<!ENTITY \1 "\1">', head)
-    for _, e in ET.iterparse(io.BytesIO((head + "]>" + body).encode())):
+        head = ""
+        while "]>" not in head:
+            head += f.read(1 << 16)
+        head, rest = head.split("]>", 1)
+        # Keep the short codes (&v1;) instead of the long descriptions they stand for.
+        parser.feed(re.sub(r'<!ENTITY (\S+) ".*?">', r'<!ENTITY \1 "\1">', head) + "]>" + rest)
+        root = None
+        while True:
+            for event, e in parser.read_events():
+                if root is None:
+                    root = e
+                elif event == "end":
+                    yield e
+                    if e.tag == "entry":
+                        root.clear()
+            if not (more := f.read(1 << 16)):
+                return
+            parser.feed(more)
+
+
+def entries():
+    for e in elements():
         if e.tag != "entry":
             continue
         pos, senses = [], []
@@ -35,7 +53,6 @@ def entries():
             "common": len(priority & COMMON),
             "senses": senses,
         })
-        e.clear()
 
 
 def main() -> None:

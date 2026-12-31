@@ -69,18 +69,25 @@ _TEXT = {"type": "string"}
 _TONE = {"type": "string", "enum": TONES}
 # What the page shows first comes first, because the answer arrives in this order.
 _START = dict(natural=_TEXT, tone=_TONE, tone_note=_TEXT, warning=_TEXT, correction=_TEXT)
-_REST = dict(
-    alternatives=_list(_object(tone=_TONE, japanese=_TEXT, note=_TEXT)),
-    grammar=_list(_object(form=_TEXT, note=_TEXT)),
-    say_to=_list(_object(
-        who={"type": "string", "enum": ["friend", "teacher", "boss", "stranger"]},
-        ok={"type": "string", "enum": ["yes", "careful", "no"]},
-        note=_TEXT,
-    )),
-    unsure=_list(_TEXT),
-)
-FROM_JAPANESE = _object(**_START, words=_list(_object(reading=_TEXT, meaning=_TEXT)), **_REST)
-FROM_ENGLISH = _object(japanese=_TEXT, **_START, **_REST)
+
+
+def shapes(others: list[str]) -> tuple[dict, dict]:
+    """The answer for a Japanese and for an English sentence. `others` are the tones to suggest."""
+    rest = dict(
+        alternatives=_list(_object(tone={"type": "string", "enum": others}, japanese=_TEXT, note=_TEXT)),
+        grammar=_list(_object(form=_TEXT, note=_TEXT)),
+        say_to=_list(_object(
+            who={"type": "string", "enum": ["friend", "teacher", "boss", "stranger"]},
+            ok={"type": "string", "enum": ["yes", "careful", "no"]},
+            note=_TEXT,
+        )),
+        unsure=_list(_TEXT),
+    )
+    return (_object(**_START, words=_list(_object(reading=_TEXT, meaning=_TEXT)), **rest),
+            _object(japanese=_TEXT, **_START, **rest))
+
+
+SHAPES = shapes(TONES)
 
 
 class ApiError(Exception):
@@ -95,20 +102,20 @@ def is_japanese(text: str) -> bool:
     return re.search(r"[\u3040-\u30ff\u3400-\u9fff]", text) is not None
 
 
-def translate(text: str, words: list[str], model: str, send):
+def translate(text: str, words: list[str], model: str, send, system: str = SYSTEM, answers=SHAPES):
     """Yield the answer as it grows; the last one is complete and checked.
 
-    `send` takes a request and yields pieces of Gemini's text: `ask_gemini`, or a fake in tests.
+    `send` takes a request and yields pieces of the model's text: `ask_gemini`, or a fake in tests.
     """
     japanese = is_japanese(text)
-    schema = FROM_JAPANESE if japanese else FROM_ENGLISH
+    schema = answers[0] if japanese else answers[1]
     question = {"sentence": text}
     if japanese:
         question["words"] = [f"{n}. {w}" for n, w in enumerate(words, 1)]
     written, shown = "", None
     for piece in send({
         "model": model,
-        "system_instruction": SYSTEM,
+        "system_instruction": system,
         "input": json.dumps(question, ensure_ascii=False),
         "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
         "generation_config": {"thinking_level": "low"},

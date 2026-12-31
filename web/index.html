@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Japanese, explained</title>
+<meta name="description" content="Type a Japanese sentence and see every word, the natural English, the tone, other ways to say it, and how each kanji is written. Free, no account.">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
 </head>
@@ -15,6 +16,7 @@
     <a href="#translate">Translate</a>
     <a href="#history">History</a>
     <a href="#review">Review <span id="due-count"></span></a>
+    <a href="#about" class="only-public">About</a>
   </nav>
 </header>
 
@@ -31,7 +33,7 @@
             <option value="off">Hidden</option>
           </select>
         </label>
-        <label>Model
+        <label class="only-own">Model
           <select id="model">
             <option value="gemini-helium">Helium</option>
             <option value="gemini-3.5-flash-lite">Flash-Lite</option>
@@ -65,7 +67,8 @@
 
   <section id="view-history" hidden>
     <h2>History</h2>
-    <p class="soft">Opening a saved sentence uses no requests. <span id="today"></span></p>
+    <p class="soft only-own">Opening a saved sentence uses no requests. <span id="today"></span></p>
+    <p class="soft only-public">The newest 300 sentences are kept, in this browser only.</p>
     <ul id="history" class="rows"></ul>
   </section>
 
@@ -76,13 +79,39 @@
       <summary><strong>All saved cards</strong></summary>
       <ul id="cards" class="rows"></ul>
     </details>
+    <div id="keep" class="only-public">
+      <p class="soft">Your cards and history are kept only in this browser. Some browsers, such as Safari, clear them if you stay away for a week or more, so download a copy now and then.</p>
+      <div class="actions">
+        <button type="button" id="copy">Download a copy</button>
+        <button type="button" id="load">Load a copy</button>
+        <input type="file" id="file" accept=".json,application/json" hidden>
+        <span id="loaded" class="soft" role="status"></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-about" hidden>
+    <h2>About</h2>
+    <p>This is a free translator for people learning Japanese. Words, readings and kanji come from dictionaries. The English, tone and grammar notes are written by Gemma 4, an open AI model, so <strong>they can be wrong</strong>.</p>
+    <h3>What happens to what you type</h3>
+    <ul>
+      <li>As you type, this site's server looks the words up. When you press Explain, the sentence goes to Cloudflare, which runs the AI. Cloudflare <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">says it doesn't train AI on it</a>.</li>
+      <li>The site doesn't keep your sentences. Your history and cards stay in this browser, and there are no accounts, ads or tracking.</li>
+      <li>To share the free answers fairly, the server counts how many your internet address has had today. It forgets this every day. The company that hosts the site may keep its own visit logs.</li>
+      <li>Still, leave out names, addresses and anything else private.</li>
+    </ul>
+    <h3>Using it fairly</h3>
+    <p>There is a daily limit for each internet connection, and one for the whole site. Don't use the site for anything illegal or harmful, or try to get around the limits. Cloudflare's <a href="https://www.cloudflare.com/service-specific-terms-other-terms/">rules for its AI services</a> apply too.</p>
+    <h3>The code</h3>
+    <p>It's free software under the AGPL-3.0 licence. You can <a href="https://github.com/Sank372/japanese-explained">see how it works or run your own copy</a>, and <a href="https://github.com/Sank372/japanese-explained/issues">report a mistake</a>.</p>
   </section>
 </main>
 
 <aside id="card" role="dialog" aria-label="Details" hidden></aside>
 
 <footer>
-  <p>Translations and notes are written by Google Gemini and can be wrong. Google may read what you explain, so leave out anything private.</p>
+  <p class="only-own">Translations and notes are written by Google Gemini and can be wrong. Google may read what you explain, so leave out anything private.</p>
+  <p class="only-public">Translations and notes are written by AI and can be wrong. Leave out anything private. <a href="#about">What happens to what you type</a></p>
   <p>Words from <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> and kanji from <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> (EDRDG, CC BY-SA 4.0). Strokes from <a href="https://kanjivg.tagaini.net">KanjiVG</a> (Ulrich Apel, CC BY-SA 3.0).</p>
 </footer>
 </body>

@@ -35,6 +35,11 @@ ANSWER = {
 }
 
 
+# Gemma 4 is also asked for the whole corrected sentence, just before the correction.
+_FIELDS = list(ANSWER.items())
+GEMMA_ANSWER = dict([*_FIELDS[:4], ("corrected", ""), *_FIELDS[4:]])
+
+
 def pieces(answer=ANSWER, size=7):
     """The answer in small fragments, the way Gemini sends it."""
     text = answer if isinstance(answer, str) else json.dumps(answer, ensure_ascii=False)

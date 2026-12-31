@@ -1,5 +1,6 @@
 #!/bin/sh
 # Start the translator and open it in the browser. Add --no-open to skip the browser.
+# "./start public" runs the version made for a public website, on this computer only.
 cd "$(dirname "$0")" || exit 1
 set -e
 # Try the packages themselves, so an install that was cut short is finished next time.
@@ -10,4 +11,7 @@ if ! .venv/bin/python -c "import sudachipy, sudachidict_small" 2>/dev/null; then
 fi
 [ -f data/kanji.db ] || .venv/bin/python scripts/build_kanji.py
 [ -f data/words.db ] || .venv/bin/python scripts/build_words.py
+if [ "$1" = public ]; then
+  exec .venv/bin/python -m app.public
+fi
 exec .venv/bin/python -m app.server "$@"

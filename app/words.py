@@ -410,3 +410,26 @@ def split(text: str) -> list[dict]:
         else:  # nothing but punctuation
             return []
     return words
+
+
+POLITE = re.compile(r"(です|でした|でしょう|ます|ました|ません|ましょう|ください|下さい|ませ)$")
+
+
+def ending(text: str) -> str:
+    """How the sentences in `text` end: "polite" (です, ます), "plain" (食べた, だ), or "" if
+    they differ or don't settle it."""
+    found = {_ending(s) for s in re.split(r"[。！？!?\n]+", text) if re.search(r"\w", s)}
+    return found.pop() if len(found) == 1 else ""
+
+
+def _ending(sentence: str) -> str:
+    words = split(sentence)
+    while words and words[-1]["kind"] == "particle" and not POLITE.search(words[-1]["text"]):
+        words.pop()
+    if not words or words[-1]["text"].endswith("なさい"):  # ごめんなさい is polite, 行きなさい is an order
+        return ""
+    last = words[-1]
+    if POLITE.search(last["text"]):
+        return "polite"
+    plain = last["kind"] in ("verb", "adjective", "phrase") or last["text"].endswith(("だ", "だろ", "だった"))
+    return "plain" if plain else ""

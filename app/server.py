@@ -24,6 +24,7 @@ FILES = {
     "/": ("index.html", "text/html"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/local.js": ("local.js", "text/javascript"),
 }
 
 
@@ -33,26 +34,29 @@ class BadRequest(Exception):
         self.status = status
 
 
+def read_text(body: dict, limit: int = MAX_CHARS) -> str:
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        raise BadRequest("Type a sentence first.")
+    text = text.strip()
+    if len(text) > limit:
+        raise BadRequest(f"That's {len(text)} characters. The limit is {limit}, "
+                         "so try one or two sentences at a time.")
+    return text
+
+
 class App:
+    """One person's own copy, on their own computer."""
+    public = False
+
     def __init__(self, store: Store, send=ask_gemini):
         self.store = store
         self._send = send
         self._locks = defaultdict(threading.Lock)
 
-    @staticmethod
-    def _text(body: dict) -> str:
-        text = body.get("text")
-        if not isinstance(text, str) or not text.strip():
-            raise BadRequest("Type a sentence first.")
-        text = text.strip()
-        if len(text) > MAX_CHARS:
-            raise BadRequest(f"That's {len(text)} characters. The limit is {MAX_CHARS}, "
-                             "so try one or two sentences at a time.")
-        return text
-
     def translate(self, body: dict):
         """Check the request, then return the events to stream to the page."""
-        text, model = self._text(body), body.get("model")
+        text, model = read_text(body), body.get("model")
         if model not in MODELS:
             raise BadRequest("Unknown model.")
         return self._events(text, model)
@@ -119,7 +123,7 @@ class App:
         self.store.answer(id, body["answer"])
         return {}
 
-    def route(self, method: str, path: str, body: dict):
+    def route(self, method: str, path: str, body: dict, visitor: str = ""):
         store = self.store
         id = int(m[1]) if (m := re.search(r"/(\d{1,15})(?:/answer)?$", path)) else None
         shape = re.sub(r"/\d{1,15}(?=/answer$|$)", "/#", path)
@@ -127,7 +131,7 @@ class App:
             case "POST", "/api/translate":
                 return self.translate(body)
             case "POST", "/api/words":
-                return split(self._text(body))
+                return split(read_text(body))
             case "GET", "/api/history":
                 return store.history()
             case "GET", "/api/history/#":
@@ -155,30 +159,52 @@ class App:
         raise BadRequest("Not found.", 404)
 
 
-def make_server(app: App, port: int = PORT) -> ThreadingHTTPServer:
+class Server(ThreadingHTTPServer):
+    request_queue_size = 64  # the usual 5 would turn people away when many arrive together
+
+    def handle_error(self, request, client_address):
+        """Say what went wrong without printing who was visiting."""
+        print(f"{sys.exc_info()[0].__name__} while answering", file=sys.stderr)
+
+
+def make_server(app, port: int = PORT, address: str = "127.0.0.1", visitor_header: str = "") -> ThreadingHTTPServer:
+    """`app` is an App or a PublicApp. `visitor_header` is where a proxy in front puts the visitor's address."""
     class Handler(BaseHTTPRequestHandler):
+        timeout = 30 if app.public else None  # let go of a visitor who says nothing
+
         def handle_any(self):
+            path = self.path.split("?")[0]
             try:
                 self._check_sender()
-                if self.command == "GET" and self.path in FILES:
-                    name, kind = FILES[self.path]
-                    return self._send(200, (ROOT / "web" / name).read_bytes(), kind)
-                status, data = 200, app.route(self.command, self.path, self._body())
+                if self.command in ("GET", "HEAD") and path in FILES:
+                    name, kind = FILES[path]
+                    page = (ROOT / "web" / name).read_bytes()
+                    if app.public and path == "/":
+                        page = page.replace(b'<html lang="en">', b'<html lang="en" data-public>')
+                    return self._send(200, page, kind)
+                status, data = 200, app.route(self.command, path, self._body(), self._visitor())
             except BadRequest as e:
                 status, data = e.status, {"error": str(e)}
             except Exception as e:  # keep the server up and tell the user something true
-                print(f"{type(e).__name__} on {self.command} {self.path}", file=sys.stderr)
+                print(f"{type(e).__name__} on {self.command} {path}", file=sys.stderr)
                 status, data = 500, {"error": "Something went wrong inside the app."}
             if isinstance(data, Iterator):
                 return self._stream(data)
             self._send(status, json.dumps(data, ensure_ascii=False).encode(), "application/json")
 
-        do_GET = do_POST = do_DELETE = handle_any
+        do_GET = do_HEAD = do_POST = do_DELETE = handle_any
+
+        def _visitor(self) -> str:
+            return self.headers.get(visitor_header, "") if visitor_header else self.client_address[0]
 
         def _check_sender(self):
-            """Refuse other websites, so none can use up the owner's free limit."""
-            hosts = {f"{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost")}
+            """Refuse other websites, so none can use up the free limit."""
             origin = self.headers.get("Origin")
+            if app.public:  # reachable at any name, but only its own page may ask
+                if origin is not None and origin.partition("://")[2] != self.headers.get("Host"):
+                    raise BadRequest("Requests from other sites aren't allowed.", 403)
+                return
+            hosts = {f"{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost")}
             if self.headers.get("Host") not in hosts or (
                     origin is not None and origin not in {f"http://{h}" for h in hosts}):
                 raise BadRequest("Requests from other sites aren't allowed.", 403)
@@ -198,7 +224,8 @@ def make_server(app: App, port: int = PORT) -> ThreadingHTTPServer:
             return body
 
         def _stream(self, events):
-            """Send one JSON object per line. If the page goes away, finish anyway so the answer is saved."""
+            """Send one JSON object per line. If the page goes away, the owner's answer is still
+            finished and saved. A visitor's is stopped, because nobody would see it."""
             self._start("application/x-ndjson")
             listening = True
             try:
@@ -209,6 +236,9 @@ def make_server(app: App, port: int = PORT) -> ThreadingHTTPServer:
                             self.wfile.flush()
                         except OSError:
                             listening = False
+                            if app.public:
+                                events.close()
+                                return
             except Exception as e:
                 print(f"{type(e).__name__} while streaming", file=sys.stderr)
                 if listening:
@@ -216,7 +246,8 @@ def make_server(app: App, port: int = PORT) -> ThreadingHTTPServer:
 
         def _send(self, status: int, data: bytes, kind: str):
             self._start(kind, status, len(data))
-            self.wfile.write(data)
+            if self.command != "HEAD":
+                self.wfile.write(data)
 
         def _start(self, kind: str, status: int = 200, length: int | None = None):
             self.send_response(status)
@@ -225,13 +256,14 @@ def make_server(app: App, port: int = PORT) -> ThreadingHTTPServer:
                 self.send_header("Content-Length", str(length))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "same-origin")
             self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
             self.end_headers()
 
         def log_message(self, *args):
             pass  # don't print the owner's sentences to the terminal
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    return Server((address, port), Handler)
 
 
 def main() -> None:

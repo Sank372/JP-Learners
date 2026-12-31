@@ -21,6 +21,19 @@ Date: 2026-12-31. Status: approved 2026-12-31.
 > - On the free tier Google uses submitted text to improve its products, and people may
 >   read it. The page says so.
 
+> **Added later the same day:** a second way to run it, `app/public.py`, for a free public
+> website. Gemini can't be behind that: its terms rule out apps that under-18s are likely
+> to use, and its free tier can't serve the EEA, the UK or Switzerland.
+>
+> - Gemma 4 on Cloudflare Workers AI writes the answers (`app/gemma.py`). The app checks for
+>   the two mistakes it can see, Japanese in the English and a tone that doesn't fit the
+>   sentence's ending, and asks once more if it finds one.
+> - No formal suggestions. The others are based on the corrected sentence.
+> - The server stores nothing. `web/local.js` does the work of `app/store.py` in the
+>   visitor's browser, so a change to the review rules belongs in both.
+> - Limits per visitor are counted in memory, by the address in `CF-Connecting-IP`.
+> - The owner's own copy is unchanged and still uses Gemini.
+
 ## Why
 
 Ordinary translators give an answer and stop. This one is for someone studying

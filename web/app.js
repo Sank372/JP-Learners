@@ -1,4 +1,6 @@
 const $ = (id) => document.getElementById(id);
+const PUBLIC = "public" in document.documentElement.dataset; // the website, not someone's own copy
+const { findAnswer, loadCopy, local, makeCopy, saveAnswer } = PUBLIC ? await import("/local.js") : {};
 const SVG = "http://www.w3.org/2000/svg";
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -27,7 +29,21 @@ async function* lines(response) {
   }
 }
 
-const NOT_RUNNING = "The translator isn't running. Start it again, then reload this page.";
+const NOT_RUNNING = PUBLIC ? "The site didn't answer. Check your internet connection, then try again."
+  : "The translator isn't running. Start it again, then reload this page.";
+const WAKING = "The site was asleep. Waking it up can take a minute…";
+
+/** A free server sleeps when nobody visits, so explain a long wait for the first reply. */
+async function patiently(reply) {
+  if (!PUBLIC) return reply;
+  const timer = setTimeout(() => say(WAKING), 4000);
+  try {
+    return await reply;
+  } finally {
+    clearTimeout(timer);
+    if ($("status").textContent === WAKING) say(running ? "Translating…" : "");
+  }
+}
 
 function remember(key, value) {
   try { localStorage.setItem(key, value); } catch { /* storage is off: not remembered */ }
@@ -37,13 +53,14 @@ function recall(key) {
 }
 
 async function api(method, path, body) {
-  let response;
+  if (PUBLIC && /^\/api\/(history|cards|due)/.test(path)) return local(method, path, body);
+  let response, data;
   try {
-    response = await fetch(path, { method, body: body && JSON.stringify(body) });
+    response = await patiently(fetch(path, { method, body: body && JSON.stringify(body) }));
+    data = await response.json();
   } catch {
     throw new Error(NOT_RUNNING);
   }
-  const data = await response.json();
   if (!response.ok) throw new Error(data.error);
   return data;
 }
@@ -338,7 +355,7 @@ function applyMeanings(strip, meanings, careful) {
 const TONES = ["rough", "casual", "polite", "formal"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
 const OK = { yes: "yes", careful: "careful", no: "no" };
-const NAMES = Object.fromEntries([...$("model").options].map((o) => [o.value, o.textContent]));
+const NAMES = { ...Object.fromEntries([...$("model").options].map((o) => [o.value, o.textContent])), "gemma-4": "Gemma 4" };
 
 const QUICK = "gemini-3.5-flash-lite";
 let shown = "";      // the text whose words are on the page
@@ -362,7 +379,7 @@ async function showWords(text) {
 }
 
 /** Words appear while typing: this needs no AI. */
-let typing = 0;
+let typing = 0, pause = 0;
 function typed() {
   const text = $("text").value.trim();
   if (text === shown) return;
@@ -374,7 +391,10 @@ function typed() {
   closeCard();
   if (!isJapanese(text)) return $("words").replaceChildren();
   const turn = ++typing;
-  splitWords(text).then(() => turn === typing && shown === text && showWords(text)).catch((e) => say(e.message, true));
+  const look = () => splitWords(text).then(() => turn === typing && shown === text && showWords(text)).catch((e) => say(e.message, true));
+  clearTimeout(pause);
+  if (PUBLIC) pause = setTimeout(() => shown === text && look(), 150); // one shared server: wait for a gap in the typing
+  else look();
 }
 
 async function ask() {
@@ -383,6 +403,9 @@ async function ask() {
   if (running?.text === text) return;
   typed();
   running?.abort.abort();
+  running = null;
+  const saved = PUBLIC && findAnswer(text);
+  if (saved) return showSaved(saved);
   const mine = running = { text, abort: new AbortController() };
   const model = $("model").value;
   clearAnswer();
@@ -393,12 +416,12 @@ async function ask() {
   try {
     let response;
     try {
-      response = await fetch("/api/translate", { method: "POST", body: JSON.stringify({ text, model }), signal: mine.abort.signal });
+      response = await patiently(fetch("/api/translate", { method: "POST", body: JSON.stringify({ text, model }), signal: mine.abort.signal }));
     } catch (e) {
       if (!live()) return;
       throw new Error(NOT_RUNNING);
     }
-    if (!response.ok) throw new Error((await response.json()).error);
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? NOT_RUNNING);
     let last = {};
     for await (const event of lines(response)) {
       if (!live()) return;
@@ -408,7 +431,11 @@ async function ask() {
         say("Quick answer. A more careful one is on its way.");
       } else if (event.done) {
         await showAnswer(text, event.done.result, event.done.model);
-        say(`Answered by ${NAMES[event.done.model] ?? event.done.model}.`);
+        if (PUBLIC) {
+          try { saveAnswer(event.done); } catch { /* the answer is still on the page */ }
+        }
+        const { left } = event.done;
+        say(`Answered by ${NAMES[event.done.model] ?? event.done.model}.${left <= 5 ? ` You have ${left} more today.` : ""}`);
       } else if (event.kept) say(`This is the quick answer. ${event.kept}`);
       else if (event.error) throw new Error(event.error);
       last = event;
@@ -417,7 +444,7 @@ async function ask() {
   } catch (e) {
     if (!live()) return;
     if ($("answer").classList.contains("waiting")) $("answer").hidden = true;
-    say(e.message, true);
+    say(e instanceof TypeError && PUBLIC ? "The connection broke off. Please try again." : e.message, true);
   } finally {
     if (live()) running = null;
     refreshTotals();
@@ -476,7 +503,8 @@ async function showTones(r, whole) {
   const picked = tone || r.tone;
   $("scale").replaceChildren(...TONES.map((name) => h("button", {
     type: "button", tone: name, disabled: name !== r.tone && !others[name], "aria-pressed": String(name === picked),
-    title: name !== r.tone && !others[name] ? "Nobody would really say it this way" : "",
+    title: name === r.tone || others[name] ? "" : PUBLIC && name === "formal" ? "The AI isn't good enough at formal versions, so none is shown"
+      : "Nobody would really say it this way",
     onclick: () => { tone = name === r.tone ? "" : name; showTones(r, whole); $("scale").querySelector("[aria-pressed=true]").focus(); },
   }, title(name), name === r.tone ? h("small", {}, "this sentence") : null)));
   if (picked === r.tone) {
@@ -534,7 +562,10 @@ async function showHistory() {
 }
 
 async function openEntry(id) {
-  const saved = await api("GET", `/api/history/${id}`);
+  await showSaved(await api("GET", `/api/history/${id}`));
+}
+
+async function showSaved(saved) {
   running?.abort.abort();
   running = null;
   $("text").value = saved.text;
@@ -577,17 +608,39 @@ function flash(c, left) {
   return box;
 }
 
+// ---- A copy of what this browser keeps, on the public website ----
+
+$("copy").addEventListener("click", () => {
+  const link = h("a", { href: URL.createObjectURL(makeCopy()), download: "japanese-explained.json" });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+});
+$("load").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", async () => {
+  const [file] = $("file").files;
+  $("file").value = "";
+  if (!file) return;
+  try {
+    const added = loadCopy(await file.text());
+    view = "";
+    await show("review");
+    $("loaded").textContent = added ? `Added ${added} from the copy.` : "Everything in the copy was already here.";
+  } catch (e) {
+    $("loaded").textContent = e.message;
+  }
+});
+
 // ---- Moving between views ----
 
 async function refreshTotals() {
   try {
-    const [today, due] = await Promise.all([api("GET", "/api/today"), api("GET", "/api/due")]);
-    $("today").textContent = `Requests to Gemini today: ${today.requests}.`;
+    const [today, due] = await Promise.all([PUBLIC ? null : api("GET", "/api/today"), api("GET", "/api/due")]);
+    if (today) $("today").textContent = `Requests to Gemini today: ${today.requests}.`;
     $("due-count").textContent = due.length ? `(${due.length})` : "";
   } catch { /* the next action reports it */ }
 }
 
-const LOAD = { translate: refreshTotals, history: showHistory, review: showReview };
+const LOAD = { translate: refreshTotals, history: showHistory, review: showReview, ...(PUBLIC && { about: refreshTotals }) };
 let view = "";
 async function show(name) {
   if (view === name) return;

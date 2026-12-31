@@ -24,6 +24,7 @@
 
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+html[data-public] .only-own, html:not([data-public]) .only-public { display: none !important; }
 html { scrollbar-gutter: stable; }
 body {
   margin: 0; background: var(--page); color: var(--ink);
@@ -36,6 +37,7 @@ h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 ul { list-style: none; }
 h1 { font-size: 16px; }
 h2 { font-size: 26px; line-height: 1.3; }
+h3 { font-size: 18px; line-height: 1.4; margin: 0; }
 a { color: var(--action); }
 .soft { color: var(--soft); }
 .jp { font-size: 22px; line-height: 1.45; }
@@ -186,6 +188,13 @@ button.entry:hover .jp { color: var(--action); }
 .tone-name { flex: none; display: flex; align-items: center; gap: 8px; color: var(--soft); }
 .tone-name::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--tone); }
 #all-cards { margin-top: 40px; border: 0; }
+#keep { margin-top: 48px; }
+#keep p, #view-about > * { max-width: 68ch; }
+#keep .actions { margin-top: 12px; }
+#view-about h2 { margin-bottom: 12px; }
+#view-about h3 { margin: 30px 0 6px; }
+#view-about ul { list-style: disc; padding-left: 1.2em; }
+#view-about li + li { margin-top: 8px; }
 .flash { background: var(--panel); border-radius: 14px; padding: 44px 24px; margin-top: 18px; text-align: center; }
 .flash .front { font-size: 64px; line-height: 1.3; overflow-wrap: anywhere; }
 .flash .back { margin-top: 12px; font-size: 19px; }

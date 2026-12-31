@@ -68,13 +68,38 @@ history, kanji cards and review use none of it.
   CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). The splitter can still cut
   a sentence in the wrong place now and then.
 
+## The version for a public website
+
+The same page can run as a website that anyone can use, with no key or account:
+
+- **Gemma 4**, an open AI model that Cloudflare runs, writes the answers instead of Gemini.
+- History and flashcards stay in each visitor's browser. The server keeps no sentences.
+- Each visitor gets 30 AI answers a day, of up to 150 characters each. Cloudflare's free
+  plan covers roughly 400 a day for everyone together. After that, words, kanji and
+  flashcards keep working until midnight UTC.
+- It suggests rough, casual and polite versions but no formal ones, because Gemma 4 often
+  got those wrong.
+
+To try it on your own computer, make a free Cloudflare account, open **Workers AI → Use
+REST API**, and create a token there. Then run this, and enter the Account ID and the token
+when it asks. The token stays hidden and isn't saved.
+
+```bash
+./start public
+```
+
+It opens at http://127.0.0.1:8430/, for your computer only. On a host, the same program
+(`python -m app.public`) reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from the
+host's settings. It is written for Render, and hasn't been put online yet.
+
 ## For developers
 
 ```bash
 .venv/bin/python -m unittest discover -s tests -t .
 ```
 
-`.venv/bin/python -m tests.fake_server` runs the page with a made-up answer, for free.
+`.venv/bin/python -m tests.fake_server` runs the page with a made-up answer, for free. Add
+`public` for the public version.
 Design: `docs/design.md`.
 
 ## Licence
