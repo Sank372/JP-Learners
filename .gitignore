@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+# Your history and flashcards, and the dictionaries ./start builds from data/source
+data/*.db*
+# Only useful on the computer it was written on
+.claude/
+.directory
+docs/plan.md

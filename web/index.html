@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Japanese, explained</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<header>
+  <h1>Japanese, explained</h1>
+  <nav aria-label="Main">
+    <a href="#translate">Translate</a>
+    <a href="#history">History</a>
+    <a href="#review">Review <span id="due-count"></span></a>
+  </nav>
+</header>
+
+<main>
+  <section id="view-translate">
+    <form id="ask">
+      <textarea id="text" rows="1" maxlength="500" aria-label="Japanese or English sentence" placeholder="Type or paste Japanese or English" autofocus></textarea>
+      <div class="controls">
+        <button type="submit" class="main">Explain</button>
+        <label>Readings
+          <select id="readings">
+            <option value="kana">Kana</option>
+            <option value="romaji">Romaji</option>
+            <option value="off">Hidden</option>
+          </select>
+        </label>
+        <label>Model
+          <select id="model">
+            <option value="gemini-helium">Helium</option>
+            <option value="gemini-3.5-flash-lite">Flash-Lite</option>
+            <option value="gemini-4-hydrogen">Hydrogen</option>
+          </select>
+        </label>
+      </div>
+    </form>
+
+    <div id="start">
+      <p>Words appear as you type. Tap one for its dictionary entry, or hover a kanji for its strokes. Press Explain for the translation and tone.</p>
+      <p>Try <button type="button" id="example" class="quiet" lang="ja">明日、一緒に映画を見に行かない？</button></p>
+    </div>
+
+    <div id="words"></div>
+    <p id="status" role="status"></p>
+
+    <div id="answer" hidden>
+      <p id="natural"></p>
+      <p id="correction" hidden></p>
+      <section id="tones" aria-label="Tone" hidden>
+        <div id="scale"></div>
+        <div id="tone"></div>
+      </section>
+      <div id="more">
+        <details id="grammar" hidden><summary><strong>Why this form</strong><span class="preview"></span></summary><div class="body"></div></details>
+        <details id="listeners" hidden><summary><strong>Who you can say it to</strong><span class="preview"></span></summary><div class="body"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-history" hidden>
+    <h2>History</h2>
+    <p class="soft">Opening a saved sentence uses no requests. <span id="today"></span></p>
+    <ul id="history" class="rows"></ul>
+  </section>
+
+  <section id="view-review" hidden>
+    <h2>Review</h2>
+    <div id="review"></div>
+    <details id="all-cards">
+      <summary><strong>All saved cards</strong></summary>
+      <ul id="cards" class="rows"></ul>
+    </details>
+  </section>
+</main>
+
+<aside id="card" role="dialog" aria-label="Details" hidden></aside>
+
+<footer>
+  <p>Translations and notes are written by Google Gemini and can be wrong. Google may read what you explain, so leave out anything private.</p>
+  <p>Words from <a href="https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project">JMdict</a> and kanji from <a href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project">KANJIDIC2</a> (EDRDG, CC BY-SA 4.0). Strokes from <a href="https://kanjivg.tagaini.net">KanjiVG</a> (Ulrich Apel, CC BY-SA 3.0).</p>
+</footer>
+</body>
+</html>

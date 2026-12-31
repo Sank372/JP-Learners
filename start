@@ -1,0 +1,13 @@
+#!/bin/sh
+# Start the translator and open it in the browser. Add --no-open to skip the browser.
+cd "$(dirname "$0")" || exit 1
+set -e
+# Try the packages themselves, so an install that was cut short is finished next time.
+if ! .venv/bin/python -c "import sudachipy, sudachidict_small" 2>/dev/null; then
+  echo "First run: installing the word splitter..."
+  python3 -m venv .venv
+  .venv/bin/python -m pip install -q --disable-pip-version-check -r requirements.txt
+fi
+[ -f data/kanji.db ] || .venv/bin/python scripts/build_kanji.py
+[ -f data/words.db ] || .venv/bin/python scripts/build_words.py
+exec .venv/bin/python -m app.server "$@"
