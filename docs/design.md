@@ -25,7 +25,7 @@ Date: 2026-12-31. Status: approved 2026-12-31.
 > - Two third-party packages, `sudachipy` and `sudachidict-small`, in `.venv`. Requests go to Google's Interactions API with
 >   `store: false`, low thinking and a fixed output shape, which the app also checks.
 > - The History page counts requests today instead of showing costs.
-> - The key is saved by `./connect` in `~/.config/japanese-explained/`, outside the project.
+> - The key is saved by `./connect` in `~/.config/jp-learners/`, outside the project.
 > - On the free tier Google uses submitted text to improve its products, and people may
 >   read it. The page says so.
 

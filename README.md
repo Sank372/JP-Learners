@@ -43,7 +43,7 @@ free Gemini key, below.
 ./connect
 ```
 
-The key is saved outside this folder, in `~/.config/japanese-explained/gemini-key`,
+The key is saved outside this folder, in `~/.config/jp-learners/gemini-key`,
 readable only by you. If Google asks you to verify the project, open the link in
 the message and scan the code with your phone.
 

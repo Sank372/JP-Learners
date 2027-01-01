@@ -10,7 +10,7 @@ from pathlib import Path
 from app.kana import romaji
 
 API = "https://generativelanguage.googleapis.com/v1beta"
-KEY_FILE = Path.home() / ".config" / "japanese-explained" / "gemini-key"
+KEY_FILE = Path.home() / ".config" / "jp-learners" / "gemini-key"
 # All three are on Google's free tier. Each has its own daily limit.
 MODELS = ("gemini-helium", "gemini-3.5-flash-lite", "gemini-4-hydrogen")
 # Answers in seconds, so it goes first while a slower model waits in Google's queue.
