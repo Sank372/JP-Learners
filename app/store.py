@@ -1,8 +1,8 @@
-"""History, daily request counts and flashcards, in one SQLite file."""
+"""History and daily request counts, in one SQLite file."""
 import json
 import sqlite3
 import threading
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 from app.translate import QUICK
 
@@ -12,24 +12,7 @@ CREATE TABLE IF NOT EXISTS history (
     created TEXT NOT NULL,
     UNIQUE (text, model));
 CREATE TABLE IF NOT EXISTS requests (day TEXT NOT NULL, model TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS cards (
-    id INTEGER PRIMARY KEY, kind TEXT NOT NULL, front TEXT NOT NULL, reading TEXT NOT NULL,
-    meaning TEXT NOT NULL, sentence TEXT NOT NULL, due TEXT NOT NULL,
-    interval INTEGER NOT NULL DEFAULT 0, answered TEXT NOT NULL DEFAULT '',
-    UNIQUE (kind, front, reading));
 """
-# answer: (first gap in days, multiplier after that)
-GAPS = {"good": (1, 2.5), "easy": (4, 4)}
-MAX_GAP = 365
-
-
-def next_gap(interval: int, answer: str) -> int:
-    if answer == "again":
-        return 0
-    first, factor = GAPS[answer]
-    return min(MAX_GAP, int(interval * factor + 0.5)) if interval else first
-
-
 class Store:
     def __init__(self, path, today=date.today):
         self._con = sqlite3.connect(path, check_same_thread=False)
@@ -87,28 +70,3 @@ class Store:
     def requests_today(self) -> int:
         return self._run("SELECT COUNT(*) AS n FROM requests WHERE day = ?",
                          (self._today().isoformat(),))[0]["n"]
-
-    # Flashcards
-
-    def add_card(self, kind: str, front: str, reading: str, meaning: str, sentence: str) -> None:
-        self._run("INSERT OR IGNORE INTO cards (kind, front, reading, meaning, sentence, due) "
-                  "VALUES (?, ?, ?, ?, ?, ?)",
-                  (kind, front, reading, meaning, sentence, self._today().isoformat()))
-
-    def cards(self) -> list[dict]:
-        return self._run("SELECT * FROM cards ORDER BY id DESC")
-
-    def due(self) -> list[dict]:
-        return self._run("SELECT * FROM cards WHERE due <= ? ORDER BY due, answered, id",
-                         (self._today().isoformat(),))
-
-    def answer(self, id: int, answer: str) -> None:
-        rows = self._run("SELECT interval FROM cards WHERE id = ?", (id,))
-        if rows:
-            gap = next_gap(rows[0]["interval"], answer)
-            due = self._today() + timedelta(days=gap)
-            self._run("UPDATE cards SET interval = ?, due = ?, answered = ? WHERE id = ?",
-                      (gap, due.isoformat(), datetime.now().isoformat(), id))
-
-    def delete_card(self, id: int) -> None:
-        self._run("DELETE FROM cards WHERE id = ?", (id,))

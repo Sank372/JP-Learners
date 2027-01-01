@@ -148,19 +148,5 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.ask("GET", "/api/kanji/" + quote("映"))[1]["stroke_count"], 9)
         self.assertEqual(self.ask("GET", "/api/kanji/" + quote("あ"))[0], 404)
 
-    def test_cards(self):
-        self.start()
-        card = dict(kind="word", front="映画", reading="えいが", meaning="movie", sentence=SENTENCE)
-        self.assertEqual(self.ask("POST", "/api/cards", card)[0], 200)
-        self.assertEqual(self.ask("POST", "/api/cards", card | {"kind": "x"})[0], 400)
-        [saved] = self.ask("GET", "/api/due")[1]
-        path = f"/api/cards/{saved['id']}"
-        self.assertEqual(self.ask("POST", path + "/answer", {"answer": "maybe"})[0], 400)
-        self.ask("POST", path + "/answer", {"answer": "good"})
-        self.assertEqual(self.ask("GET", "/api/due")[1], [])
-        self.ask("DELETE", path)
-        self.assertEqual(self.ask("GET", "/api/cards")[1], [])
-
-
 if __name__ == "__main__":
     unittest.main()

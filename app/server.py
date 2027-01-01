@@ -110,23 +110,10 @@ class App:
                     yield {"quick": quick}
             yield {"kept": problem} if quick else {"error": problem}
 
-    def add_card(self, body: dict) -> dict:
-        fields = [body.get(k) for k in ("kind", "front", "reading", "meaning", "sentence")]
-        if not all(isinstance(f, str) for f in fields) or fields[0] not in ("word", "kanji") or not fields[1]:
-            raise BadRequest("That card is missing something.")
-        self.store.add_card(*fields)
-        return {}
-
-    def answer_card(self, id: int, body: dict) -> dict:
-        if body.get("answer") not in ("again", "good", "easy"):
-            raise BadRequest("Unknown answer.")
-        self.store.answer(id, body["answer"])
-        return {}
-
     def route(self, method: str, path: str, body: dict, visitor: str = ""):
         store = self.store
-        id = int(m[1]) if (m := re.search(r"/(\d{1,15})(?:/answer)?$", path)) else None
-        shape = re.sub(r"/\d{1,15}(?=/answer$|$)", "/#", path)
+        id = int(m[1]) if (m := re.search(r"/(\d{1,15})$", path)) else None
+        shape = re.sub(r"/\d{1,15}$", "/#", path)
         match method, shape:
             case "POST", "/api/translate":
                 return self.translate(body)
@@ -140,17 +127,6 @@ class App:
             case "DELETE", "/api/history/#":
                 store.delete(id)
                 return {}
-            case "GET", "/api/cards":
-                return store.cards()
-            case "POST", "/api/cards":
-                return self.add_card(body)
-            case "DELETE", "/api/cards/#":
-                store.delete_card(id)
-                return {}
-            case "POST", "/api/cards/#/answer":
-                return self.answer_card(id, body)
-            case "GET", "/api/due":
-                return store.due()
             case "GET", "/api/today":
                 return {"requests": store.requests_today()}
         if method == "GET" and path.startswith("/api/kanji/"):
@@ -271,7 +247,9 @@ def main() -> None:
     try:
         server = make_server(App(Store(ROOT / "data" / "learner.db")))
     except OSError:
-        sys.exit(f"Port {PORT} is in use. The translator may already be running: {url}")
+        if "--no-open" not in sys.argv:
+            webbrowser.open(url)  # most likely it is already running
+        sys.exit(f"Port {PORT} is in use, so the translator is probably already running: {url}")
     print(f"Translator running at {url}  (Ctrl+C to stop)")
     if "--no-open" not in sys.argv:
         webbrowser.open(url)

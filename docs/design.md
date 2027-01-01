@@ -10,10 +10,18 @@ Date: 2026-12-31. Status: approved 2026-12-31.
 >   with its own free daily limit. No paid use.
 > - Answers come in layers, because Helium's free queue is slow: words from an offline
 >   dictionary while typing (Sudachi and JMdict, `app/words.py`), then a quick streamed
->   answer from Flash-Lite, then the chosen model's answer in its place. If that one
->   fails, the quick answer stays.
-> - The page shows the words, the English and the tone. Grammar and who you can say it to
->   are closed rows below. The word-for-word sentence was removed at the owner's request.
+>   answer from Flash-Lite, then the chosen model's answer, which the reader can switch to
+>   and back. If that one fails, the quick answer stays.
+> - Readings come from the dictionary, with rules for numbers and counters
+>   (`app/counting.py`) and for words the sentence decides, such as 開く and 辛い (`CHOICES`
+>   in `app/reading.py`). Everyday meanings are in `app/meanings.py`. In the owner's copy the
+>   chosen model's reading wins if it fits the word's own kana. Flash-Lite's, and Gemma's on
+>   the public website, must also be one the dictionary lists. Readings stand over the kanji only.
+> - On a phone the card is a sheet at the bottom of the screen. Colours don't use
+>   `light-dark()`: older phones ignore it and show the card see-through.
+> - The page shows the words, the English and the tone. Who you can say it to
+>   is a row below. The word-for-word sentence, the "why this form" notes with the "unsure"
+>   ones, and flashcards with their review were removed at the owner's request.
 > - Two third-party packages, `sudachipy` and `sudachidict-small`, in `.venv`. Requests go to Google's Interactions API with
 >   `store: false`, low thinking and a fixed output shape, which the app also checks.
 > - The History page counts requests today instead of showing costs.
@@ -30,7 +38,7 @@ Date: 2026-12-31. Status: approved 2026-12-31.
 >   sentence's ending, and asks once more if it finds one.
 > - No formal suggestions. The others are based on the corrected sentence.
 > - The server stores nothing. `web/local.js` does the work of `app/store.py` in the
->   visitor's browser, so a change to the review rules belongs in both.
+>   visitor's browser.
 > - Limits per visitor are counted in memory, by the address in `CF-Connecting-IP`.
 > - The owner's own copy is unchanged and still uses Gemini.
 

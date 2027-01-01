@@ -53,7 +53,7 @@ function recall(key) {
 }
 
 async function api(method, path, body) {
-  if (PUBLIC && /^\/api\/(history|cards|due)/.test(path)) return local(method, path, body);
+  if (PUBLIC && path.startsWith("/api/history")) return local(method, path);
   let response, data;
   try {
     response = await patiently(fetch(path, { method, body: body && JSON.stringify(body) }));
@@ -126,6 +126,7 @@ function closeCard() {
   current = null;
   pinned = false;
   card.hidden = true;
+  document.body.style.paddingBottom = "";
 }
 
 /** `make` returns what to put in the card; `anchor` is what it opens beside. */
@@ -142,14 +143,26 @@ async function openCard(anchor, make, pin) {
   const content = await make();
   if (current !== mine) return; // moved on while loading
   card.replaceChildren(...content);
+  (card.querySelector(".actions") ?? card).append(button("Close", closeCard, { className: "quiet close" }));
+  card.scrollTop = 0;
   card.hidden = false;
   placeCard(anchor);
   const picture = card.querySelector("svg");
   if (picture) animate(picture);
 }
 
+const phone = matchMedia("(max-width: 600px)"); // as in style.css
+phone.addEventListener("change", closeCard); // the phone was turned
+
 function placeCard(anchor) {
   const at = anchor.getBoundingClientRect();
+  card.style.left = card.style.top = "";
+  if (phone.matches) { // a sheet at the bottom: bring the word above it
+    document.body.style.paddingBottom = `${card.offsetHeight}px`;
+    const hidden = (anchor.closest(".word") ?? anchor).getBoundingClientRect().bottom + 12 - (innerHeight - card.offsetHeight);
+    if (hidden > 0) scrollBy({ top: hidden, behavior: calm.matches ? "auto" : "smooth" });
+    return;
+  }
   const width = document.documentElement.clientWidth, { offsetWidth: w, offsetHeight: tall } = card;
   let left = Math.max(12, Math.min(at.left, width - w - 12));
   let top = (anchor.closest(".word") ?? anchor).getBoundingClientRect().bottom + 4; // leave the word's meaning in view
@@ -175,12 +188,11 @@ async function kanjiFacts(char) {
 /** The dictionary writes うつ.る; show the part written in kana as うつ(る). */
 const kun = (reading) => reading.replaceAll("-", "～").replace(/\.([^～]+)/, "($1)");
 const row = (name, value) => (value ? [h("dt", {}, name), h("dd", {}, value)] : []);
-const sentenceAt = (el) => el.closest("[data-sentence]")?.dataset.sentence ?? "";
 
 const kanjiCards = new WeakMap();
 function kanjiCard(target, back = null) {
   if (!back && kanjiCards.has(target)) return kanjiCards.get(target);
-  const char = target.textContent, sentence = sentenceAt(target);
+  const char = target.textContent;
   const make = async () => {
     const kanji = await kanjiFacts(char);
     const goBack = back && button("Back to the word", () => openCard(back.anchor, back.make, true), { className: "quiet" });
@@ -199,7 +211,6 @@ function kanjiCard(target, back = null) {
             row("Taught", kanji.grade ? (kanji.grade <= 6 ? `Grade ${kanji.grade}` : kanji.grade === 8 ? "Secondary school" : "Used in names") : "")))),
       h("div", { className: "actions" },
         picture ? button("Draw again", () => animate(picture)) : null,
-        button("Save kanji", () => saveCard("kanji", char, [...kanji.on.slice(0, 2), ...kanji.kun.slice(0, 2).map(kun)].join("、"), kanji.meanings.slice(0, 4).join(", "), sentence)),
         goBack),
     ];
   };
@@ -207,8 +218,7 @@ function kanjiCard(target, back = null) {
   return make;
 }
 
-function wordCard(word, column) {
-  const sentence = sentenceAt(column);
+function wordCard(word) {
   const changed = word.adds.length || word.suru || word.base !== word.text;
   const parts = [word.suru ? `${word.base.slice(0, -2)} + する (do)` : word.base, ...word.adds].join(" + ");
   const make = async () => {
@@ -221,8 +231,6 @@ function wordCard(word, column) {
       word.here ? h("p", {}, h("strong", {}, "Here: "), word.here) : "",
       word.senses.length ? h("ol", { className: "senses" }, word.senses.map((s) => h("li", {}, s))) : h("p", { className: "soft" }, "Not in the dictionary."),
       kanji.length ? h("ul", { className: "inside" }, kanji.map(([c, facts]) => h("li", {}, japanese(c, "span", "jp"), h("span", { className: "soft" }, facts?.meanings.slice(0, 3).join(", ") ?? "")))) : "",
-      h("div", { className: "actions" },
-        word.kind === "particle" ? null : button("Save word", () => saveCard("word", word.base, word.base_reading, word.senses[0] ?? word.here ?? "", sentence))),
     ].filter((x) => x !== "");
   };
   return make;
@@ -304,7 +312,9 @@ const splits = new Map();
 async function splitWords(text) {
   if (!splits.has(text)) {
     if (splits.size > 200) splits.clear();
-    splits.set(text, await api("POST", "/api/words", { text }));
+    const reply = api("POST", "/api/words", { text });
+    splits.set(text, reply);
+    reply.catch(() => splits.delete(text)); // ask again next time
   }
   return splits.get(text);
 }
@@ -313,39 +323,68 @@ function wordStrip(words, sentence) {
   const strip = h("div", { className: words.length > 16 ? "words long" : "words", "data-sentence": sentence });
   strip.append(...words.map((word) => {
     const column = h("div", { className: word.kind === "particle" || word.kind === "ending" ? "word small" : "word", tabIndex: 0, role: "button" },
-      h("span", { className: "reading" }),
-      h("span", { className: "text", lang: "ja" }, word.before, japanese(word.text, "span", "", "ja", false), word.after),
+      h("span", { className: "text", lang: "ja" }),
       h("span", { className: "gloss" }));
     strip.append(column);
-    column.card = wordCard(word, column);
+    column.card = wordCard(word);
     column.word = word;
+    column.plain = { ...word };
     fillColumn(column);
     return column;
   }));
   return strip;
 }
 
+const KANA = /^[ぁ-ゖァ-ヺー]+$/;
+const plain = (kana) => kana.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/** The word in pieces, each with what to write above it: 脱ぎます is 脱 (ぬ) and ぎます.
+    Null if the word can't be read that way. */
+function furigana(text, reading) {
+  const parts = text.match(/[ぁ-ゖァ-ヺー]+|[^ぁ-ゖァ-ヺー]+/g) ?? [];
+  const found = new RegExp(`^${parts.map((p) => (KANA.test(p) ? plain(p) : "(.+?)")).join("")}$`).exec(reading);
+  let n = 1;
+  return found && parts.map((p) => [p, KANA.test(p) ? "" : found[n++]]);
+}
+
 function fillColumn(column) {
   const { word } = column;
   const show = $("readings").value;
-  const kana = isKanji.test(word.text) ? word.reading : "";
-  const reading = column.querySelector(".reading");
-  reading.textContent = show === "romaji" ? word.romaji : show === "kana" ? kana : "";
-  reading.lang = show === "romaji" ? "en" : "ja";
+  const key = show + word.reading + word.romaji;
+  if (column.drawn !== key) { // not each time: a kanji in it may have its card open
+    column.drawn = key;
+    const parts = show === "romaji" ? [[word.text, word.romaji]]
+      : show === "kana" && isKanji.test(word.text) ? furigana(word.text, word.reading) ?? [[word.text, word.reading]] : [[word.text, ""]];
+    column.querySelector(".text").replaceChildren(word.before, ...parts.map(([text, above]) =>
+      h("ruby", {}, japanese(text, "span", "", "ja", false), show === "off" ? null : h("rt", { lang: show === "romaji" ? "en" : "ja" }, above || "\u00a0"))), word.after);
+  }
   const gloss = word.here || word.gloss;
   column.querySelector(".gloss").textContent = gloss;
   column.setAttribute("aria-label", `${word.text}, ${word.reading}: ${gloss}`);
 }
 
-/** Put Gemini's meaning in this sentence over the dictionary's general one. */
-function applyMeanings(strip, meanings, careful) {
+/** Could the word be read this way? 食べた must be something + べた. */
+const fits = (reading, text) => /^[ぁ-ゖー]+$/.test(reading ?? "") && isKanji.test(text) && furigana(text, reading);
+
+/** Put the AI's meaning and reading in this sentence over the dictionary's general ones. Gemini's
+    reading wins if it fits the word's kana. Gemma makes readings up, so on the public website a
+    reading must also be one the dictionary lists. */
+function applyMeanings(strip, meanings, careful, whole) {
   const columns = [...strip.querySelectorAll(".word")];
-  if (!meanings?.length || "text" in meanings[0] || meanings.length > columns.length) return;
+  // A finished answer with another number of words can't be matched up: show the dictionary's own.
+  const usable = meanings.length && !("text" in meanings[0]) && (whole ? meanings.length === columns.length : meanings.length <= columns.length);
   columns.forEach((column, i) => {
-    const { reading, meaning, romaji } = meanings[i] ?? {};
-    if (!meaning || (column.word.kind === "particle" && !careful)) return; // Flash-Lite mixes particles up
-    column.word.here = meaning;
-    if (/^[ぁ-ゖー]+$/.test(reading ?? "") && isKanji.test(column.word.text) && reading !== column.word.reading) Object.assign(column.word, { reading, romaji });
+    const { reading, meaning, romaji } = (usable && meanings[i]) || {};
+    Object.assign(column.word, { here: "" }, column.plain);
+    if (meaning && (column.word.kind !== "particle" || careful)) { // Flash-Lite mixes particles up
+      column.word.here = meaning;
+      const other = column.word.others?.find((o) => o.reading === reading);
+      if (other) Object.assign(column.word, other);
+      else if (!PUBLIC && careful && reading !== column.word.reading && fits(reading, column.word.text)) {
+        if (column.word.base_reading === column.word.reading) column.word.base_reading = reading;
+        Object.assign(column.word, { reading, romaji });
+      }
+    }
     fillColumn(column);
   });
 }
@@ -354,7 +393,7 @@ function applyMeanings(strip, meanings, careful) {
 
 const TONES = ["rough", "casual", "polite", "formal"];
 const title = (s) => s[0].toUpperCase() + s.slice(1);
-const OK = { yes: "yes", careful: "careful", no: "no" };
+const OK = { yes: "Yes", careful: "Careful", no: "No" };
 const NAMES = { ...Object.fromEntries([...$("model").options].map((o) => [o.value, o.textContent])), "gemma-4": "Gemma 4" };
 
 const QUICK = "gemini-3.5-flash-lite";
@@ -373,6 +412,8 @@ function clearAnswer() {
 
 async function showWords(text) {
   const words = (await splitWords(text)).map((w) => ({ ...w }));
+  const there = $("words").firstElementChild;
+  if (there?.dataset.sentence === text) return there; // it may already hold the AI's meanings
   const strip = wordStrip(words, text);
   $("words").replaceChildren(strip);
   return strip;
@@ -395,6 +436,18 @@ function typed() {
   clearTimeout(pause);
   if (PUBLIC) pause = setTimeout(() => shown === text && look(), 150); // one shared server: wait for a gap in the typing
   else look();
+}
+
+const nameOf = (answer) => NAMES[answer.model] ?? answer.model;
+
+/** Both answers are here: keep the one being read, and let the reader switch to the other. */
+function offer(text, now, other) {
+  say(`Answered by ${nameOf(now)}.`);
+  $("status").append(" ", button(`Show ${nameOf(other)}’s answer`, async () => {
+    await showAnswer(text, other.result, other.model);
+    offer(text, other, now);
+    $("status").querySelector("button").focus();
+  }, { className: "quiet" }));
 }
 
 async function ask() {
@@ -422,20 +475,22 @@ async function ask() {
       throw new Error(NOT_RUNNING);
     }
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? NOT_RUNNING);
-    let last = {};
+    let last = {}, quick = null;
     for await (const event of lines(response)) {
       if (!live()) return;
       if (event.partial) await showAnswer(text, event.partial);
       else if (event.quick) {
-        await showAnswer(text, event.quick.result, event.quick.model);
+        quick = event.quick;
+        await showAnswer(text, quick.result, quick.model);
         say("Quick answer. A more careful one is on its way.");
-      } else if (event.done) {
+      } else if (event.done && quick) offer(text, quick, event.done);
+      else if (event.done) {
         await showAnswer(text, event.done.result, event.done.model);
         if (PUBLIC) {
           try { saveAnswer(event.done); } catch { /* the answer is still on the page */ }
         }
         const { left } = event.done;
-        say(`Answered by ${NAMES[event.done.model] ?? event.done.model}.${left <= 5 ? ` You have ${left} more today.` : ""}`);
+        say(`Answered by ${nameOf(event.done)}.${PUBLIC ? ` ${left} free ${left === 1 ? "answer" : "answers"} left today.` : ""}`);
       } else if (event.kept) say(`This is the quick answer. ${event.kept}`);
       else if (event.error) throw new Error(event.error);
       last = event;
@@ -461,7 +516,7 @@ async function showAnswer(text, r, model = "") {
   const sentence = isJapanese(text) ? text : r.natural ? r.japanese : "";
   if (sentence && strip?.dataset.sentence !== sentence) strip = await showWords(sentence);
   if (shown !== mine) return;
-  if (strip && r.words) applyMeanings(strip, whole ? r.words : r.words.slice(0, -1), whole && model !== QUICK);
+  if (strip && r.words) applyMeanings(strip, whole ? r.words : r.words.slice(0, -1), whole && model !== QUICK, whole);
   if (r.natural) {
     $("answer").classList.remove("waiting");
     $("natural").textContent = r.natural;
@@ -470,27 +525,10 @@ async function showAnswer(text, r, model = "") {
   correction.hidden = !r.correction;
   if (r.correction) correction.replaceChildren(h("strong", {}, "More natural: "), mixed(r.correction));
   if (whole || r.alternatives) await showTones(r, whole);
-  // Anything the answer was unsure about goes at the end, as notes without a form.
-  const forms = whole ? [...r.grammar, ...(r.unsure ?? []).map((note) => ({ note }))] : r.grammar;
-  fill("grammar", forms, whole, (list) => list.filter((g) => g.form).map((g) => g.form).join("、"),
-    (list) => [
-      h("dl", { className: "pairs" }, list.filter((g) => g.form).flatMap((g) => [japanese(g.form, "dt"), mixed(g.note, "dd")])),
-      ...list.filter((g) => !g.form).map((g) => mixed(g.note, "p", "soft")),
-    ]);
-  fill("listeners", r.say_to, whole, (list) => list.map((s) => `${s.who}: ${OK[s.ok] ?? ""}`).join(", "),
-    (list) => h("dl", { className: "pairs" }, list.flatMap((s) => [h("dt", {}, `${title(s.who)}: ${OK[s.ok] ?? ""}`), mixed(s.note, "dd")])));
-}
-
-function fill(id, list, whole, preview, body) {
-  const box = $(id);
-  const ready = (whole ? list : list?.slice(0, -1)) ?? [];
-  const key = JSON.stringify(ready);
-  if (box.dataset.key === key) return;
-  box.dataset.key = key;
-  box.hidden = !ready.length;
-  if (!ready.length) return;
-  box.querySelector(".preview").textContent = preview(ready);
-  box.querySelector(".body").replaceChildren(...[body(ready)].flat());
+  const listeners = (whole ? r.say_to : r.say_to?.slice(0, -1)) ?? [];
+  $("listeners").hidden = !listeners.length;
+  $("listeners").querySelector("ul").replaceChildren(...listeners.map((s) => h("li", {},
+    h("strong", {}, title(s.who)), h("span", { className: `ok ${s.ok}` }, OK[s.ok] ?? ""), mixed(s.note, "p", "soft"))));
 }
 
 /** The four tones as one scale. The sentence's own is marked; the others show how it would be said. */
@@ -506,7 +544,7 @@ async function showTones(r, whole) {
     title: name === r.tone || others[name] ? "" : PUBLIC && name === "formal" ? "The AI isn't good enough at formal versions, so none is shown"
       : "Nobody would really say it this way",
     onclick: () => { tone = name === r.tone ? "" : name; showTones(r, whole); $("scale").querySelector("[aria-pressed=true]").focus(); },
-  }, title(name), name === r.tone ? h("small", {}, "this sentence") : null)));
+  }, title(name), name === r.tone ? h("small", {}, "this one") : null)));
   if (picked === r.tone) {
     $("tone").replaceChildren(mixed(r.tone_note, "p"), r.warning ? h("p", { className: "warning" }, h("strong", {}, "Watch out: "), mixed(r.warning)) : "");
     return;
@@ -523,16 +561,16 @@ async function showTones(r, whole) {
     }, { className: "quiet" }));
 }
 
-async function saveCard(kind, front, reading, meaning, sentence) {
-  await api("POST", "/api/cards", { kind, front, reading, meaning, sentence });
-  refreshTotals();
-  return "Saved";
-}
-
 function grow() {
   $("text").style.height = "auto";
   $("text").style.height = `${$("text").scrollHeight + 2}px`;
 }
+
+let boxWidth = 0; // turning the phone changes how many lines the text takes
+new ResizeObserver(() => {
+  if ($("text").clientWidth !== boxWidth) grow();
+  boxWidth = $("text").clientWidth;
+}).observe($("text"));
 
 $("ask").addEventListener("submit", (e) => { e.preventDefault(); ask(); });
 $("text").addEventListener("input", (e) => { grow(); if (!e.isComposing) typed(); });
@@ -577,35 +615,7 @@ async function showSaved(saved) {
   clearAnswer();
   $("answer").hidden = false;
   await showAnswer(saved.text, saved.result, saved.model);
-  say(`Saved answer, by ${NAMES[saved.model] ?? saved.model}.`);
-}
-
-// ---- Review ----
-
-async function showReview() {
-  const [due, all] = await Promise.all([api("GET", "/api/due"), api("GET", "/api/cards")]);
-  $("review").replaceChildren(due.length ? flash(due[0], due.length)
-    : h("p", { className: "soft" }, all.length ? "Nothing to review right now. Come back tomorrow." : "No cards yet. Tap any word in a sentence and press “Save word”."));
-  $("all-cards").hidden = !all.length;
-  $("cards").replaceChildren(...all.map((c) => h("li", { "data-sentence": c.sentence },
-    h("div", { className: "entry" }, h("span", {}, japanese(c.front, "span", "jp"), " ", h("span", { className: "soft", lang: "ja" }, c.reading)), h("span", {}, c.meaning)),
-    h("span", { className: "soft" }, `Next ${c.due}`),
-    button("Delete", async () => { await api("DELETE", `/api/cards/${c.id}`); await showReview(); }, { className: "quiet" }))));
-  refreshTotals();
-}
-
-function flash(c, left) {
-  const answer = (label, value, props) => button(label, async () => { await api("POST", `/api/cards/${c.id}/answer`, { answer: value }); await showReview(); }, props);
-  // Before the answer is shown the front is plain text, so hovering can't give it away.
-  const box = h("div", { className: "flash", "data-sentence": c.sentence });
-  const reveal = button("Show answer", () => {
-    box.replaceChildren(japanese(c.front, "p", "front"),
-      h("div", { className: "back" }, h("p", { lang: "ja" }, c.reading), h("p", {}, h("strong", {}, c.meaning)), c.sentence ? japanese(c.sentence, "p") : null),
-      h("div", { className: "actions" }, answer("Again", "again"), answer("Good", "good", { className: "main" }), answer("Easy", "easy")));
-    box.querySelector(".main").focus();
-  }, { className: "main" });
-  box.append(h("p", { className: "front", lang: "ja" }, c.front), h("p", { className: "sub" }, left === 1 ? "Last card" : `${left} cards to go`), h("div", { className: "actions" }, reveal));
-  return box;
+  say(`Saved answer, by ${nameOf(saved)}.`);
 }
 
 // ---- A copy of what this browser keeps, on the public website ----
@@ -623,7 +633,7 @@ $("file").addEventListener("change", async () => {
   try {
     const added = loadCopy(await file.text());
     view = "";
-    await show("review");
+    await show("history");
     $("loaded").textContent = added ? `Added ${added} from the copy.` : "Everything in the copy was already here.";
   } catch (e) {
     $("loaded").textContent = e.message;
@@ -633,14 +643,13 @@ $("file").addEventListener("change", async () => {
 // ---- Moving between views ----
 
 async function refreshTotals() {
+  if (PUBLIC) return;
   try {
-    const [today, due] = await Promise.all([PUBLIC ? null : api("GET", "/api/today"), api("GET", "/api/due")]);
-    if (today) $("today").textContent = `Requests to Gemini today: ${today.requests}.`;
-    $("due-count").textContent = due.length ? `(${due.length})` : "";
+    $("today").textContent = `Requests to Gemini today: ${(await api("GET", "/api/today")).requests}.`;
   } catch { /* the next action reports it */ }
 }
 
-const LOAD = { translate: refreshTotals, history: showHistory, review: showReview, ...(PUBLIC && { about: refreshTotals }) };
+const LOAD = { translate: refreshTotals, history: showHistory, ...(PUBLIC && { about: refreshTotals }) };
 let view = "";
 async function show(name) {
   if (view === name) return;

@@ -1,4 +1,4 @@
-# Japanese, explained
+# JP-Learners
 
 A translator for learners, running on your own computer. It shows each word's
 meaning and job, the natural English, the tone, who you can say it to, the same
@@ -29,9 +29,9 @@ free Gemini key, below.
 1. **Straight away:** each word with its reading and dictionary meaning, looked up on
    this computer. No AI, no internet, no limit.
 2. **After you press Explain, in a few seconds:** a quick answer from Flash-Lite, with
-   the English, tone, other tones and grammar.
+   the English, tone, other tones and who you can say it to.
 3. **When Helium is free, from half a minute to a couple of minutes:** its more careful
-   answer replaces the quick one. If Helium is too busy, the quick answer stays.
+   answer is ready to switch to, and you can switch back. If Helium is too busy, the quick answer stays.
 
 ## Connect Gemini (once)
 
@@ -56,14 +56,14 @@ the number and can change it; yours is at https://aistudio.google.com/rate-limit
 A new sentence uses one request on Flash-Lite and one on the model in the menu
 (Helium unless you change it). Pick Flash-Lite there to use only the quick one. If a
 model runs out, pick another, or wait until midnight Pacific time. Words, repeats,
-history, kanji cards and review use none of it.
+history and kanji cards use none of it.
 
 ## Good to know
 
 - **Leave out anything private.** On the free tier Google uses what you type to
   improve its products, and people may read it.
-- Your history and flashcards are in `data/learner.db`. Copy that file to back them up.
-- Translations, tone and grammar notes are written by AI and can be wrong. Dictionary
+- Your history is in `data/learner.db`. Copy that file to back it up.
+- Translations and tone notes are written by AI and can be wrong. Dictionary
   meanings and kanji facts are not: they come from JMdict and KANJIDIC2 (EDRDG,
   CC BY-SA 4.0) and KanjiVG (Ulrich Apel, CC BY-SA 3.0). The splitter can still cut
   a sentence in the wrong place now and then.
@@ -73,10 +73,10 @@ history, kanji cards and review use none of it.
 The same page can run as a website that anyone can use, with no key or account:
 
 - **Gemma 4**, an open AI model that Cloudflare runs, writes the answers instead of Gemini.
-- History and flashcards stay in each visitor's browser. The server keeps no sentences.
+- History stays in each visitor's browser. The server keeps no sentences.
 - Each visitor gets 30 AI answers a day, of up to 150 characters each. Cloudflare's free
-  plan covers roughly 400 a day for everyone together. After that, words, kanji and
-  flashcards keep working until midnight UTC.
+  plan covers roughly 400 a day for everyone together. After that, words and
+  kanji keep working until midnight UTC.
 - It suggests rough, casual and polite versions but no formal ones, because Gemma 4 often
   got those wrong.
 

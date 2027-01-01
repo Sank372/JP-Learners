@@ -145,12 +145,12 @@ def explain(e: ApiError) -> str:
     """What a visitor should know and do about an error."""
     return {
         "quota_exceeded": "Today's free AI answers have run out for everyone. They come back at midnight UTC. "
-                          "Words, kanji and your cards still work.",
+                          "Words and kanji still work.",
         "service_unavailable": "The AI is busy right now. Wait a moment and try again.",
         "deadline_exceeded": "The AI is taking too long. Wait a moment and try again.",
         "incomplete": "The answer got too long and was cut off. Try a shorter sentence.",
         "unreadable": "The AI's answer didn't come out right. Please try again.",
-    }.get(e.code, "The AI part isn't working right now. Words, kanji and your cards still work.")
+    }.get(e.code, "The AI part isn't working right now. Words and kanji still work.")
 
 
 def read_error(status: int, body: bytes) -> ApiError:

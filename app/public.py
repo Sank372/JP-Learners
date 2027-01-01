@@ -1,6 +1,6 @@
 """The public website: python -m app.public
 
-Anyone can use it, so it keeps no sentences and no accounts: history and flashcards stay in
+Anyone can use it, so it keeps no sentences and no accounts: history stays in
 each visitor's browser. Gemma 4 on Cloudflare writes the answers, within a daily limit for
 each visitor.
 """
@@ -68,8 +68,7 @@ class Limits:
             self._turn()
             if self._answers[visitor] >= self.per_day:
                 raise BadRequest(f"You've had today's {self.per_day} free AI answers. More come at midnight UTC. "
-                                 "People on the same internet connection share them. Words, kanji and your cards "
-                                 "still work.", 429)
+                                 "People on the same internet connection share them. Words and kanji still work.", 429)
             if self._recent[visitor] >= PER_MINUTE:
                 raise BadRequest("That's a lot of sentences at once. Wait a minute and try again.", 429)
             self._answers[visitor] += 1

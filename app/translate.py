@@ -40,13 +40,8 @@ what it means in this sentence, in one to four words, following its form (食べ
 "ate"). For a particle say its job here, such as "marks the object".
 - alternatives: the same message in the other tones, at most one for each tone. Leave a \
 tone out if no speaker would really say it. `note` says when to use it, in under 12 words.
-- grammar: the particles, endings and patterns a learner needs to understand this \
-sentence, most useful first, at most 4. Say why that form is used here, in one or two \
-short sentences.
 - say_to: one entry each for friend, teacher, boss and stranger. `ok` is yes, careful \
 or no. `note` is under 12 words.
-- unsure: anything genuinely ambiguous, such as a dropped subject, and what you \
-assumed. Leave empty if nothing is in doubt.
 
 Write for a learner: plain words, short sentences, no linguistics terms without an \
 explanation. Never invent a meaning to fill a field."""
@@ -75,13 +70,11 @@ def shapes(others: list[str]) -> tuple[dict, dict]:
     """The answer for a Japanese and for an English sentence. `others` are the tones to suggest."""
     rest = dict(
         alternatives=_list(_object(tone={"type": "string", "enum": others}, japanese=_TEXT, note=_TEXT)),
-        grammar=_list(_object(form=_TEXT, note=_TEXT)),
         say_to=_list(_object(
             who={"type": "string", "enum": ["friend", "teacher", "boss", "stranger"]},
             ok={"type": "string", "enum": ["yes", "careful", "no"]},
             note=_TEXT,
         )),
-        unsure=_list(_TEXT),
     )
     return (_object(**_START, words=_list(_object(reading=_TEXT, meaning=_TEXT)), **rest),
             _object(japanese=_TEXT, **_START, **rest))

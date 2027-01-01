@@ -23,7 +23,7 @@ class SplitTest(unittest.TestCase):
     def test_splits(self):
         for text in ("授業している/うちに/宿題/を/完成した", "明日/一緒に/映画/を/見に行かない", "お母さん/に/叱られたくない",
                      "雨/が/降っても/行く/つもり/です", "今日/は/暑いです/ね", "そう/かもしれません", "日本/に/行った/ことがあります/か",
-                     "勉強しなければならない", "3/時/に/駅/で/会おう", "うち/に/帰る", "静かに/してください", "どう/した/の", "よろしく/お願いします",
+                     "勉強しなければならない", "3時/に/駅/で/会おう", "うち/に/帰る", "静かに/してください", "どう/した/の", "よろしくお願いします", "医者/ではありません", "食べてはいけません", "雨/だ/そうです",
                      "僕/は/いつも/横向き/で/寝る", "誰でも/いい", "どこか/へ/行く", "いつ/です/か", "いくつか/の/問題", "学校/に/いく/か/迷う", "何/と/言いました/か"):
             self.assertEqual("/".join(words(text.replace("/", ""))), text)
 
@@ -36,13 +36,18 @@ class SplitTest(unittest.TestCase):
         self.assertEqual(word("食べられなかった", "食べられなかった")["adds"], ["passive or can", "not", "past"])
         self.assertEqual(word("勉強しなければならない", "勉強しなければならない")["adds"], ["must"])
         self.assertEqual(word("寒くなかったです", "寒くなかったです")["adds"], ["not", "past", "polite"])
+        for text, adds in (("行かなくてもいい", ["don’t have to"]), ("食べちゃだめ", ["must not"]), ("食べずに", ["without doing"]),
+                           ("入ってもいい", ["may; it’s OK to"]), ("結婚している", ["in that state"]), ("食べている", ["ongoing"])):
+            self.assertEqual(word(text, text)["adds"], adds, text)
+        self.assertEqual(word("ピアノが弾ける", "弾ける")["reading"], "ひける")
+        self.assertEqual(word("嘘をついている", "ついている")["gloss"], "to tell (a lie)")
         self.assertEqual(word("美味しそうだった", "美味しそうだった")["adds"], ["looks like", "past"])
 
     def test_dictionary_facts(self):
         for text, which, base, reading, base_reading, gloss in (
                 ("明日行く", "明日", "明日", "あした", "あした", "tomorrow"),
                 ("映画を見た", "見た", "見る", "みた", "みる", "to see"),
-                ("宿題を完成した", "完成した", "完成する", "かんせいした", "かんせいする", "completion"),
+                ("宿題を完成した", "完成した", "完成する", "かんせいした", "かんせいする", "to complete"),
                 ("若いうちに遊ぶ", "うちに", "うちに", "うちに", "うちに", "while"),
                 ("いいと思う", "と", "と", "と", "と", "that (what is said"),
                 ("猫と犬", "と", "と", "と", "と", "with, and"),
@@ -55,7 +60,7 @@ class SplitTest(unittest.TestCase):
                 ("高いが買う", "が", "が", "が", "が", "but"),
                 ("お母さん", "お母さん", "お母さん", "おかあさん", "おかあさん", "mother"),
                 ("田中です", "田中", "田中", "たなか", "たなか", "(a name)"),
-                ("3時", "時", "時", "じ", "じ", "hour")):
+                ("3時に", "3時", "3時", "さんじ", "さんじ", "3 o’clock")):
             w = word(text, which)
             self.assertEqual((w["base"], w["reading"], w["base_reading"]), (base, reading, base_reading))
             self.assertIn(gloss, w["gloss"])

@@ -88,8 +88,7 @@ class PublicTest(unittest.TestCase):
     def test_nothing_personal_is_kept_or_served(self):
         self.start()
         self.translate(OTHER)
-        for method, path in (("GET", "/api/history"), ("GET", "/api/cards"), ("POST", "/api/cards"), ("GET", "/api/due"),
-                             ("GET", "/api/today"), ("DELETE", "/api/history/1"), ("GET", "/data/learner.db")):
+        for method, path in (("GET", "/api/history"), ("GET", "/api/today"), ("DELETE", "/api/history/1"), ("GET", "/data/learner.db")):
             self.assertEqual(self.ask(method, path, {} if method == "POST" else None)[0], 404, path)
         self.assertNotIn(OTHER, repr(vars(self.app)))
 

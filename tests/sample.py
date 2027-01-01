@@ -20,18 +20,12 @@ ANSWER = {
         {"tone": "polite", "japanese": "明日、一緒に映画を見に行きませんか？", "note": "Safe with most people."},
         {"tone": "rough", "japanese": "明日、映画見に行こうぜ。", "note": "Close friends only."},
     ],
-    "grammar": [
-        {"form": "～ない？", "note": "A negative question is a soft invitation, like “won’t you…?”"},
-        {"form": "見に行く", "note": "Verb stem + に + 行く means “go in order to do”."},
-        {"form": "を", "note": "Marks what is being watched."},
-    ],
     "say_to": [
         {"who": "friend", "ok": "yes", "note": "Exactly how friends invite each other."},
         {"who": "teacher", "ok": "no", "note": "Too familiar."},
         {"who": "boss", "ok": "no", "note": "Use the formal version."},
         {"who": "stranger", "ok": "careful", "note": "Only if you’re already chatting casually."},
     ],
-    "unsure": ["明日 can also be read あす, which is more formal. I assumed あした."],
 }
 
 

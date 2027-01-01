@@ -4,18 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Japanese, explained</title>
+<title>JP-Learners</title>
 <meta name="description" content="Type a Japanese sentence and see every word, the natural English, the tone, other ways to say it, and how each kanji is written. Free, no account.">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
 </head>
 <body>
 <header>
-  <h1>Japanese, explained</h1>
+  <h1>JP-Learners</h1>
   <nav aria-label="Main">
     <a href="#translate">Translate</a>
     <a href="#history">History</a>
-    <a href="#review">Review <span id="due-count"></span></a>
     <a href="#about" class="only-public">About</a>
   </nav>
 </header>
@@ -44,7 +43,7 @@
     </form>
 
     <div id="start">
-      <p>Words appear as you type. Tap one for its dictionary entry, or hover a kanji for its strokes. Press Explain for the translation and tone.</p>
+      <p>Words appear as you type. Tap one for its dictionary entry and how its kanji are written. Press Explain for the translation and tone.</p>
       <p>Try <button type="button" id="example" class="quiet" lang="ja">明日、一緒に映画を見に行かない？</button></p>
     </div>
 
@@ -58,10 +57,10 @@
         <div id="scale"></div>
         <div id="tone"></div>
       </section>
-      <div id="more">
-        <details id="grammar" hidden><summary><strong>Why this form</strong><span class="preview"></span></summary><div class="body"></div></details>
-        <details id="listeners" hidden><summary><strong>Who you can say it to</strong><span class="preview"></span></summary><div class="body"></div></details>
-      </div>
+      <section id="listeners" hidden>
+        <h2>Who you can say it to</h2>
+        <ul></ul>
+      </section>
     </div>
   </section>
 
@@ -70,17 +69,8 @@
     <p class="soft only-own">Opening a saved sentence uses no requests. <span id="today"></span></p>
     <p class="soft only-public">The newest 300 sentences are kept, in this browser only.</p>
     <ul id="history" class="rows"></ul>
-  </section>
-
-  <section id="view-review" hidden>
-    <h2>Review</h2>
-    <div id="review"></div>
-    <details id="all-cards">
-      <summary><strong>All saved cards</strong></summary>
-      <ul id="cards" class="rows"></ul>
-    </details>
     <div id="keep" class="only-public">
-      <p class="soft">Your cards and history are kept only in this browser. Some browsers, such as Safari, clear them if you stay away for a week or more, so download a copy now and then.</p>
+      <p class="soft">Your history is kept only in this browser. Some browsers, such as Safari, clear it if you stay away for a week or more, so download a copy now and then.</p>
       <div class="actions">
         <button type="button" id="copy">Download a copy</button>
         <button type="button" id="load">Load a copy</button>
@@ -92,11 +82,11 @@
 
   <section id="view-about" hidden>
     <h2>About</h2>
-    <p>This is a free translator for people learning Japanese. Words, readings and kanji come from dictionaries. The English, tone and grammar notes are written by Gemma 4, an open AI model, so <strong>they can be wrong</strong>.</p>
+    <p>This is a free translator for people learning Japanese. Words, readings and kanji come from dictionaries. The English and the notes are written by Gemma 4, an open AI model, so <strong>they can be wrong</strong>.</p>
     <h3>What happens to what you type</h3>
     <ul>
       <li>As you type, this site's server looks the words up. When you press Explain, the sentence goes to Cloudflare, which runs the AI. Cloudflare <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/">says it doesn't train AI on it</a>.</li>
-      <li>The site doesn't keep your sentences. Your history and cards stay in this browser, and there are no accounts, ads or tracking.</li>
+      <li>The site doesn't keep your sentences. Your history stays in this browser, and there are no accounts, ads or tracking.</li>
       <li>To share the free answers fairly, the server counts how many your internet address has had today. It forgets this every day. The company that hosts the site may keep its own visit logs.</li>
       <li>Still, leave out names, addresses and anything else private.</li>
     </ul>
