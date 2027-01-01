@@ -621,7 +621,7 @@ async function showSaved(saved) {
 // ---- A copy of what this browser keeps, on the public website ----
 
 $("copy").addEventListener("click", () => {
-  const link = h("a", { href: URL.createObjectURL(makeCopy()), download: "japanese-explained.json" });
+  const link = h("a", { href: URL.createObjectURL(makeCopy()), download: "jp-learners.json" });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 });
